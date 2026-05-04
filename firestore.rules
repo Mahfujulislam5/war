@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isSignedIn() { return request.auth != null; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'name', 'createdAt', 'updatedAt']) &&
+             data.keys().size() == 4 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.createdAt is number &&
+             data.updatedAt is number;
+    }
+
+    function isValidRanking(data) {
+      return data.keys().hasAll(['country', 'code', 'wins', 'score', 'updatedAt']) &&
+             data.keys().size() == 5 &&
+             data.country is string && data.country.size() <= 100 &&
+             data.code is string && data.code.size() <= 10 &&
+             data.wins is number &&
+             data.score is number &&
+             data.updatedAt is number;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      // Intentionally omitting allow list for users because they shouldn't list all users
+      
+      allow create: if isSignedIn() &&
+                    request.auth.uid == userId &&
+                    isValidId(userId) &&
+                    isValidUser(incoming()) &&
+                    incoming().email == request.auth.token.email;
+                    
+      allow update: if isSignedIn() &&
+                    request.auth.uid == userId &&
+                    isValidId(userId) &&
+                    isValidUser(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+                    incoming().email == existing().email &&
+                    incoming().createdAt == existing().createdAt;
+    }
+
+    // Rankings Collection
+    match /rankings/{countryCode} {
+      // Anyone signed in can view the rankings list
+      allow list, get: if isSignedIn(); 
+      
+      // Allow any signed-in user to create or update rankings since client is authoritative for this simulation
+      allow create: if isSignedIn() &&
+                    isValidId(countryCode) &&
+                    isValidRanking(incoming()) &&
+                    incoming().wins == 1 &&
+                    incoming().code == countryCode;
+                    
+      allow update: if isSignedIn() &&
+                    isValidId(countryCode) &&
+                    isValidRanking(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['wins', 'score', 'updatedAt']) &&
+                    incoming().country == existing().country &&
+                    incoming().code == existing().code &&
+                    incoming().wins == existing().wins + 1;
+    }
+  }
+}

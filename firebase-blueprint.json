@@ -1,0 +1,39 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile data",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "number", "description": "timestamp" },
+        "updatedAt": { "type": "number", "description": "timestamp" }
+      },
+      "required": ["email", "name", "createdAt", "updatedAt"]
+    },
+    "Ranking": {
+      "title": "Ranking",
+      "description": "Country ranking data",
+      "type": "object",
+      "properties": {
+        "country": { "type": "string" },
+        "code": { "type": "string" },
+        "wins": { "type": "number", "description": "Total wins" },
+        "score": { "type": "number", "description": "Total score" },
+        "updatedAt": { "type": "number", "description": "timestamp" }
+      },
+      "required": ["country", "code", "wins", "score", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "rankings/{countryCode}": {
+      "schema": "Ranking",
+      "description": "Country rankings"
+    }
+  }
+}
